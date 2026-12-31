@@ -1,0 +1,16 @@
+# Tells the failure analyser where this project's builds, tests and app logs are.
+# The analyser reads this file at the failing build's test commit.
+
+# The workflow file, under .github/workflows/, whose runs are the builds.
+test_workflow: trial-suite.yml
+
+# Each part of a build uploads one artifact named this prefix and the part's number.
+artifact_prefix: evidence-run-
+
+# The files that make up the test code, as git pathspecs from the repo root.
+test_paths:
+    - apps/web/tests/**
+    - apps/web/playwright.config.ts
+    - packages/test-helpers/**
+    - .github/workflows/trial-suite.yml
+    - .github/why-is-my-test-red.yml
