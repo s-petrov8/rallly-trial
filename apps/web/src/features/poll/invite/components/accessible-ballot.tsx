@@ -185,6 +185,12 @@ export function AccessibleBallot({
     pendingRef.current = value;
     setPendingState(value);
   };
+  // Set when a response is created, so a submit that reaches a handler from
+  // before the saved mode rendered cannot create a second one.
+  const createdRef = React.useRef(false);
+  React.useEffect(() => {
+    if (state.mode === "saved") createdRef.current = false;
+  }, [state.mode]);
   const [showNote, setShowNote] = React.useState(false);
   const [status, setStatus] = React.useState("");
   const deleteDialog = useDialog();
@@ -409,9 +415,7 @@ export function AccessibleBallot({
   const answeredCount = votable.filter(
     (option) => state.answers[option.id],
   ).length;
-  const active = ballot.ownResponses.find(
-    (response) => response.id === state.activeResponseId,
-  );
+  const active = state.active;
   const isNew = state.mode === "new";
   const hasChanges = state.hasChanges;
 
@@ -653,7 +657,8 @@ export function AccessibleBallot({
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || stepExit || noChangesToSave) return;
+    if (pendingRef.current || createdRef.current || stepExit || noChangesToSave)
+      return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const nextErrors: FieldError[] = [];
@@ -729,7 +734,7 @@ export function AccessibleBallot({
       | { ok: false; reason: string; detail?: FailureDetail };
     if (isNew) {
       const session = await ensureSession();
-      result = session.ok
+      const created = session.ok
         ? await runBallotAction(() =>
             addParticipantAction({
               pollId: ballot.pollId,
@@ -742,6 +747,14 @@ export function AccessibleBallot({
             }),
           )
         : session;
+      if (created.ok) {
+        createdRef.current = true;
+        state.markCreated({
+          id: created.participant.id,
+          name: String(data.get("name") ?? "").trim(),
+        });
+      }
+      result = created;
     } else {
       const participantId = state.activeResponseId;
       result = participantId

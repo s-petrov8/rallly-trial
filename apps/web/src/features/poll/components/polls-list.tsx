@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@rallly/ui";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import {
@@ -31,6 +32,7 @@ import {
 import {
   CircleStopIcon,
   CopyIcon,
+  LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlayIcon,
@@ -39,15 +41,24 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type React from "react";
-import { CopyLinkButton } from "@/components/copy-link-button";
-import { DataList } from "@/components/data-list";
+import { useCopyToClipboard } from "react-use";
+import {
+  DataList,
+  DataListCell,
+  DataListRoot,
+  DataListRow,
+} from "@/components/data-list";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { Link } from "@/components/link";
+import {
+  ListSelectionCheckbox,
+  useListSelection,
+} from "@/components/list-selection";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
-import { PollStatusIcon } from "@/features/poll/components/poll-status-icon";
+import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
@@ -123,19 +134,22 @@ function PollRowActions({
   const { t } = useTranslation();
   const router = useRouter();
   const isFree = useIsFree();
+  const { forget } = useListSelection();
+  const [, copy] = useCopyToClipboard();
   const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
   // The list and the status counts are server rendered, so refresh them.
   const refresh = { onSuccess: () => router.refresh() };
-  const deletePoll = trpc.polls.markAsDeleted.useMutation(refresh);
+  const deletePoll = trpc.polls.markAsDeleted.useMutation({
+    onSuccess: () => {
+      forget(id);
+      router.refresh();
+    },
+  });
   const closePoll = trpc.polls.close.useMutation(refresh);
   const reopenPoll = trpc.polls.reopen.useMutation();
   return (
     <div className="relative z-10 flex items-center gap-x-1">
-      <CopyLinkButton
-        href={shortUrl(`/invite/${id}`)}
-        className="size-8 rounded-control-sm"
-      />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -152,14 +166,27 @@ function PollRowActions({
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {/* Same grouping as the poll page's menu */}
           {status === "scheduled" ? null : (
-            <DropdownMenuItem
-              render={<Link href={`/poll/${id}/edit?from=admin`} />}
-            >
-              <PencilIcon />
-              <Trans i18nKey="edit" defaults="Edit" />
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuItem
+                render={<Link href={`/poll/${id}/edit?from=admin`} />}
+              >
+                <PencilIcon />
+                <Trans i18nKey="edit" defaults="Edit" />
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
           )}
+          <DropdownMenuItem
+            onClick={() => {
+              copy(shortUrl(`/invite/${id}`));
+              toast.success(t("linkCopied", { defaultValue: "Link copied" }));
+            }}
+          >
+            <LinkIcon />
+            <Trans i18nKey="copyLink" defaults="Copy link" />
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
               if (isFree) {
@@ -292,13 +319,27 @@ function PollRowActions({
   );
 }
 
+function PollCheckbox({ id, title }: { id: string; title: string }) {
+  const { t } = useTranslation();
+  return (
+    <ListSelectionCheckbox
+      id={id}
+      label={t("pollsListSelectPoll", {
+        defaultValue: "Select {title}",
+        title,
+      })}
+    />
+  );
+}
+
 const columnHelper = createColumnHelper<PollRow>();
 
 const columns = [
-  columnHelper.accessor("status", {
-    header: () => <Trans i18nKey="pollsListStatus" defaults="Status" />,
-    cell: ({ getValue }) => (
-      <PollStatusIcon status={getValue()} showTooltip={false} />
+  columnHelper.display({
+    id: "select",
+    header: () => <Trans i18nKey="pollsListSelect" defaults="Select" />,
+    cell: ({ row }) => (
+      <PollCheckbox id={row.original.id} title={row.original.title} />
     ),
   }),
   columnHelper.accessor("title", {
@@ -311,6 +352,10 @@ const columns = [
         closedReason={row.original.closedReason}
       />
     ),
+  }),
+  columnHelper.accessor("status", {
+    header: () => <Trans i18nKey="pollsListStatus" defaults="Status" />,
+    cell: ({ getValue }) => <PollStatusLabel status={getValue()} />,
   }),
   columnHelper.accessor("participantCount", {
     header: () => <Trans i18nKey="participants" defaults="Participants" />,
@@ -363,20 +408,38 @@ const columns = [
   }),
 ];
 
+const gridClassName =
+  "grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]";
+
+const skeletonTitleWidths = ["w-56", "w-40", "w-64", "w-48", "w-36", "w-52"];
+
 export function PollsListSkeleton() {
   return (
-    <div aria-hidden className="py-2">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-          key={i}
-          className="flex h-12 items-center gap-3 px-8"
-        >
-          <Skeleton className="size-4 rounded-full" />
-          <Skeleton className="h-4 w-48" />
-        </div>
+    <DataListRoot aria-hidden className={gridClassName}>
+      {skeletonTitleWidths.map((width) => (
+        <DataListRow key={width} className="hover:bg-transparent">
+          <DataListCell>
+            <Skeleton className="size-4 rounded-[4px]" />
+          </DataListCell>
+          <DataListCell>
+            <Skeleton className={cn("h-4 max-w-full", width)} />
+          </DataListCell>
+          <DataListCell className="gap-2">
+            <Skeleton className="size-1.5 rounded-full" />
+            <Skeleton className="h-3.5 w-10" />
+          </DataListCell>
+          <DataListCell className="hidden justify-end sm:flex">
+            <Skeleton className="h-3.5 w-8" />
+          </DataListCell>
+          <DataListCell className="hidden sm:flex">
+            <Skeleton className="size-6 rounded-full" />
+          </DataListCell>
+          <DataListCell>
+            <div className="size-8" />
+          </DataListCell>
+        </DataListRow>
       ))}
-    </div>
+    </DataListRoot>
   );
 }
 
@@ -398,10 +461,5 @@ export function PollsList({
     return emptyState;
   }
 
-  return (
-    <DataList
-      table={table}
-      className="grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]"
-    />
-  );
+  return <DataList table={table} className={gridClassName} />;
 }
