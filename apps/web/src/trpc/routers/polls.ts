@@ -931,51 +931,6 @@ export const polls = router({
 
       return { ok: true as const };
     }),
-  markAsDeleted: possiblyPublicProcedure
-    .input(
-      z.object({
-        pollId: z.string(),
-      }),
-    )
-    .use(requireUserMiddleware)
-    .mutation(async ({ input: { pollId }, ctx }) => {
-      const hasAccess = await hasPollAdminAccess(pollId, ctx.user.id);
-
-      if (!hasAccess) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "You are not allowed to mark this poll as deleted",
-        });
-      }
-
-      await prisma.$transaction(async (tx) => {
-        // Guarded so a repeated delete records one transition, not two.
-        const { count } = await tx.poll.updateMany({
-          where: { id: pollId, deleted: false },
-          data: { deleted: true, deletedAt: new Date() },
-        });
-        if (count === 0) {
-          return;
-        }
-        await recordPollActivities(tx, [
-          {
-            pollId,
-            type: "poll_deleted",
-            userId: ctx.user.id,
-            payload: {},
-          },
-        ]);
-        scheduleWebhookDispatch({ pollId: pollId });
-      });
-
-      // Track poll deletion analytics
-      track(ctx.user, {
-        event: "poll_delete",
-        groups: {
-          poll: pollId,
-        },
-      });
-    }),
   // END LEGACY ROUTES
   get: publicProcedure
     .input(
@@ -1108,11 +1063,30 @@ export const polls = router({
     }),
   book: spaceProcedure
     .input(
-      z.object({
-        pollId: z.string(),
-        optionId: z.string(),
-        notifyParticipantIds: z.array(z.string()),
-      }),
+      z
+        .object({
+          pollId: z.string(),
+          optionId: z.string(),
+          notify: z
+            .discriminatedUnion("mode", [
+              z.object({ mode: z.literal("all") }),
+              z.object({ mode: z.literal("none") }),
+              z.object({
+                mode: z.literal("selected"),
+                participantIds: z.array(z.string()),
+              }),
+            ])
+            .optional(),
+          // Sent by pages loaded before `notify` replaced it. Remove once
+          // no open page can still be on that build.
+          notifyParticipantIds: z.array(z.string()).optional(),
+        })
+        .refine(
+          (input) =>
+            input.notify !== undefined ||
+            input.notifyParticipantIds !== undefined,
+          { message: "notify is required" },
+        ),
     )
     .mutation(async ({ input, ctx }) => {
       const hasAccess = await hasPollAdminAccess(input.pollId, ctx.user.id);
@@ -1128,9 +1102,9 @@ export const polls = router({
         pollId: input.pollId,
         optionId: input.optionId,
         userId: ctx.user.id,
-        notify: {
+        notify: input.notify ?? {
           mode: "selected",
-          participantIds: input.notifyParticipantIds,
+          participantIds: input.notifyParticipantIds ?? [],
         },
         source: "app",
       });
