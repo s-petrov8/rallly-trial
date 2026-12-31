@@ -13,12 +13,6 @@ import {
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@rallly/ui/dropdown-menu";
 import { Field, FieldLabel } from "@rallly/ui/field";
 import { Input } from "@rallly/ui/input";
 import {
@@ -43,11 +37,9 @@ import {
   HistoryIcon,
   LockIcon,
   MapPinIcon,
-  MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
-  UserRoundPenIcon,
 } from "lucide-react";
 import * as React from "react";
 import { flushSync } from "react-dom";
@@ -79,6 +71,7 @@ import { BallotTimeControls } from "@/features/poll/invite/components/ballot-tim
 import type { BallotTimeValue } from "@/features/poll/invite/components/ballot-time-text";
 import { BallotTimeText } from "@/features/poll/invite/components/ballot-time-text";
 import { PastTimesToggle } from "@/features/poll/invite/components/past-times-toggle";
+import { RequestEditLink } from "@/features/poll/invite/components/request-edit-link";
 import type { Ballot, BallotVote } from "@/features/poll/invite/types";
 import {
   availableCount,
@@ -127,7 +120,7 @@ const pauseScrollWhileResizingClassName =
   "lg:[[data-resizing]_&]:overflow-hidden";
 
 /** The fields' own fill, which the input group's control drops. */
-const fieldGroupClassName = "bg-background/80 dark:bg-foreground/5";
+const fieldGroupClassName = "bg-white dark:bg-foreground/5";
 
 /**
  * Disabled shortcuts stay focusable so Undo can't drop focus to the page, which
@@ -1314,130 +1307,130 @@ export function AccessibleBallot({
             data-invite-status={barState}
             aria-label={t("voteStatusLabel", { defaultValue: "Status" })}
             // Edge to edge across the panel, whose side padding it cancels.
-            className="sticky top-0 z-30 -mx-4 mb-6 flex h-13 shrink-0 items-center justify-between gap-3 border-b bg-card px-4 text-sm lg:-mx-8 lg:px-8"
+            className="sticky top-0 z-30 -mx-4 mb-6 flex h-13 shrink-0 items-center justify-between gap-3 border-b bg-card px-4 text-sm lg:-mx-8 lg:px-5"
           >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <barIcon.Icon
-                aria-hidden="true"
-                className={cn("size-5 shrink-0", barIcon.className)}
-              />
-              {/* Takes focus when changes are saved: it is where that is said. */}
-              <p
-                ref={barTextRef}
-                tabIndex={-1}
-                className="min-w-0 truncate font-medium outline-none"
-              >
-                {barState === "new" ? (
-                  <Trans
-                    i18nKey="screenReaderFormHeading"
-                    defaults="When can you make it?"
-                  />
-                ) : barState === "saved" && notice === "changes" ? (
-                  <Trans
-                    i18nKey="voteNoticeChangesSaved"
-                    defaults="Changes saved"
-                  />
-                ) : barState === "saved" ? (
-                  <Trans
-                    i18nKey="voteStatusRespondedAs"
-                    defaults="You responded as {name}"
-                    values={{ name: active?.name }}
-                  />
-                ) : barState === "unsaved" ? (
-                  <Trans
-                    i18nKey="voteStatusUnsaved"
-                    defaults="Unsaved changes"
-                  />
-                ) : barState === "passed" ? (
-                  <Trans
-                    i18nKey="voteStatusPassed"
-                    defaults="These times have passed"
-                  />
-                ) : barState === "scheduled" ? (
-                  poll.event ? (
+            {(barState === "saved" || barState === "unsaved") && active ? (
+              <div className="flex min-w-0 items-center gap-2">
+                <span aria-hidden="true" className="flex shrink-0">
+                  <OptimizedAvatarImage size="sm" name={active.name} />
+                </span>
+                {/* Takes focus when changes are saved, and says so. */}
+                <p
+                  ref={barTextRef}
+                  tabIndex={-1}
+                  className="min-w-0 truncate font-medium outline-none"
+                >
+                  {notice === "changes" ? (
+                    <span className="sr-only">
+                      <Trans
+                        i18nKey="voteNoticeChangesSaved"
+                        defaults="Changes saved"
+                      />{" "}
+                    </span>
+                  ) : null}
+                  {active.name}
+                </p>
+                <Button
+                  aria-label={t("screenReaderChangeName", {
+                    defaultValue: "Change name",
+                  })}
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0 text-muted-foreground"
+                  onClick={() => {
+                    capture("poll_vote:change_name_click");
+                    setDetailsError(null);
+                    detailsDialog.trigger();
+                  }}
+                >
+                  <PencilIcon />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex min-w-0 items-center gap-2.5">
+                <barIcon.Icon
+                  aria-hidden="true"
+                  className={cn("size-5 shrink-0", barIcon.className)}
+                />
+                {/* Takes focus when changes are saved: it is where that is said. */}
+                <p
+                  ref={barTextRef}
+                  tabIndex={-1}
+                  className="min-w-0 truncate font-medium outline-none"
+                >
+                  {barState === "new" ? (
                     <Trans
-                      i18nKey="voteStatusScheduledFor"
-                      defaults="Scheduled for <date></date>"
-                      components={{
-                        date: (
-                          <EventDate
-                            value={poll.event.start}
-                            allDay={poll.event.duration === 0}
-                            timeZone={poll.timeZone}
-                            preset="weekdayMonthDay"
-                          />
-                        ),
-                      }}
+                      i18nKey="screenReaderFormHeading"
+                      defaults="When can you make it?"
+                    />
+                  ) : barState === "passed" ? (
+                    <Trans
+                      i18nKey="voteStatusPassed"
+                      defaults="These times have passed"
+                    />
+                  ) : barState === "scheduled" ? (
+                    poll.event ? (
+                      <Trans
+                        i18nKey="voteStatusScheduledFor"
+                        defaults="Scheduled for <date></date>"
+                        components={{
+                          date: (
+                            <EventDate
+                              value={poll.event.start}
+                              allDay={poll.event.duration === 0}
+                              timeZone={poll.timeZone}
+                              preset="weekdayMonthDay"
+                            />
+                          ),
+                        }}
+                      />
+                    ) : (
+                      <Trans
+                        i18nKey="pollStatusScheduled"
+                        defaults="Scheduled"
+                      />
+                    )
+                  ) : barState === "canceled" ? (
+                    <Trans
+                      i18nKey="voteStatusCanceled"
+                      defaults="This poll was canceled"
+                    />
+                  ) : active ? (
+                    <Trans
+                      i18nKey="voteStatusClosedResponded"
+                      defaults="Closed. You responded as {name}"
+                      values={{ name: active.name }}
                     />
                   ) : (
-                    <Trans i18nKey="pollStatusScheduled" defaults="Scheduled" />
-                  )
-                ) : barState === "canceled" ? (
-                  <Trans
-                    i18nKey="voteStatusCanceled"
-                    defaults="This poll was canceled"
-                  />
-                ) : active ? (
-                  <Trans
-                    i18nKey="voteStatusClosedResponded"
-                    defaults="Closed. You responded as {name}"
-                    values={{ name: active.name }}
-                  />
-                ) : (
-                  <Trans
-                    i18nKey="voteStatusClosed"
-                    defaults="This poll is closed"
-                  />
-                )}
-              </p>
-            </div>
-            {/* Only while the response can still be changed. */}
-            {active && ballot.canRespond ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      aria-label={t("moreOptions", {
-                        defaultValue: "More options",
-                      })}
-                      variant="ghost"
-                      size="icon"
-                      className="shrink-0"
-                    />
-                  }
-                >
-                  <MoreHorizontalIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => {
-                      capture("poll_vote:change_name_click");
-                      setDetailsError(null);
-                      detailsDialog.trigger();
-                    }}
-                  >
-                    <UserRoundPenIcon />
                     <Trans
-                      i18nKey="screenReaderChangeName"
-                      defaults="Change name"
+                      i18nKey="voteStatusClosed"
+                      defaults="This poll is closed"
                     />
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => {
-                      capture("poll_vote:delete_response_click");
-                      setDeleteError(null);
-                      deleteDialog.trigger();
-                    }}
-                  >
-                    <TrashIcon />
-                    <Trans
-                      i18nKey="screenReaderDeleteResponse"
-                      defaults="Delete response"
-                    />
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  )}
+                </p>
+              </div>
+            )}
+            {/* A voter who lost their edit link asks for it again. An invite
+                link already names its response. */}
+            {barState === "new" && !token ? (
+              <RequestEditLink pollId={ballot.pollId} />
+            ) : null}
+            {(barState === "saved" || barState === "unsaved") && active ? (
+              <Button
+                aria-label={t("screenReaderDeleteResponse", {
+                  defaultValue: "Delete response",
+                })}
+                variant="ghost"
+                size="icon"
+                className="-me-2 shrink-0 text-muted-foreground"
+                onClick={() => {
+                  capture("poll_vote:delete_response_click");
+                  setDeleteError(null);
+                  deleteDialog.trigger();
+                }}
+              >
+                <TrashIcon />
+              </Button>
             ) : null}
           </section>
         ) : null}
@@ -2064,89 +2057,104 @@ export function AccessibleBallot({
               <div
                 className={cn(
                   // The fade lets clicks through to the content beneath it.
-                  "pointer-events-none flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4 [&_[data-slot=alert]]:pointer-events-auto [&_button]:pointer-events-auto",
+                  "pointer-events-none [&_[data-slot=alert]]:pointer-events-auto [&_button]:pointer-events-auto",
                   onDetailsStep
                     ? // The card fits an empty note, so a long one can push this past its foot.
-                      "pt-6 lg:sticky lg:bottom-0 lg:z-20 lg:mt-auto lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
-                    : "sticky bottom-0 z-20 mt-3 bg-linear-to-t from-70% from-card to-transparent pt-6 pb-3 max-lg:-mx-4 max-lg:px-4 lg:-mx-8 lg:mt-9 lg:from-0% lg:px-8 lg:pt-0 lg:pb-6",
-                  // For a saved response it arrives with the first change, so it
-                  // rises into place rather than popping in.
-                  !isNew &&
-                    "fade-in motion-safe:slide-in-from-bottom-4 animate-in duration-200 ease-out-ui",
+                      "lg:sticky lg:bottom-0 lg:z-20 lg:mt-auto"
+                    : "sticky bottom-0 z-20 mt-3 max-lg:-mx-4 lg:-mx-8 lg:mt-9",
+                  // The rise starts below the foot of the panel, which would
+                  // otherwise flash a scrollbar while it plays.
+                  !isNew && "overflow-y-clip",
                 )}
               >
-                {/* Next to the button that raised it, for what has no field of its own. */}
-                {saveError || (errorFor("votes") && answeredCount === 0) ? (
-                  // biome-ignore lint/a11y/useValidAriaRole: focus moves here and reads it out, so it drops the alert's live region
-                  <Alert
-                    ref={formMessageRef}
-                    role={undefined}
-                    tabIndex={-1}
-                    variant="error"
-                    className="outline-none backdrop-blur-md lg:w-auto"
-                  >
-                    <CircleAlertIcon aria-hidden="true" />
-                    <AlertDescription>
-                      {saveError ?? errorFor("votes")?.message}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
                 <div
                   className={cn(
-                    "flex flex-wrap gap-2 lg:ml-auto lg:flex-nowrap lg:items-center lg:justify-end",
-                    onDetailsStep && "justify-end",
+                    "flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4",
+                    onDetailsStep
+                      ? "pt-6 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
+                      : "bg-linear-to-t from-70% from-card to-transparent pt-6 pb-3 max-lg:px-4 lg:from-0% lg:px-8 lg:pt-0 lg:pb-6",
+                    // For a saved response it arrives with the first change, so it
+                    // rises into place rather than popping in.
+                    !isNew &&
+                      "fade-in motion-safe:slide-in-from-bottom-4 animate-in duration-200 ease-out-ui",
                   )}
                 >
-                  {onDetailsStep ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={backToAvailability}
+                  {/* Next to the button that raised it, for what has no field of its own. */}
+                  {saveError || (errorFor("votes") && answeredCount === 0) ? (
+                    // biome-ignore lint/a11y/useValidAriaRole: focus moves here and reads it out, so it drops the alert's live region
+                    <Alert
+                      ref={formMessageRef}
+                      role={undefined}
+                      tabIndex={-1}
+                      variant="error"
+                      className="outline-none backdrop-blur-md lg:w-auto"
                     >
-                      <Trans i18nKey="back" defaults="Back" />
-                    </Button>
+                      <CircleAlertIcon aria-hidden="true" />
+                      <AlertDescription>
+                        {saveError ?? errorFor("votes")?.message}
+                      </AlertDescription>
+                    </Alert>
                   ) : null}
-                  {!isNew && hasChanges ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className={`${ballotBarButtonClassName} lg:h-9 lg:rounded-control`}
-                      aria-disabled={pending || undefined}
-                      onClick={() => {
-                        if (!pending) discardChanges();
-                      }}
-                    >
-                      <Trans i18nKey="discard" defaults="Discard" />
-                    </Button>
-                  ) : null}
-                  {isNew || hasChanges ? (
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      className={cn(
-                        onDetailsStep
-                          ? undefined
-                          : `${ballotBarButtonClassName} flex-1 lg:h-9 lg:flex-none lg:rounded-control`,
-                      )}
-                      aria-disabled={pending || undefined}
-                    >
-                      {isNew && !onDetailsStep ? (
-                        <Trans i18nKey="continue" defaults="Continue" />
-                      ) : pending ? (
-                        <Trans i18nKey="screenReaderSaving" defaults="Saving" />
-                      ) : isNew ? (
-                        <Trans
-                          i18nKey="screenReaderConfirm"
-                          defaults="Confirm"
-                        />
-                      ) : (
-                        <Trans
-                          i18nKey="screenReaderSaveChanges"
-                          defaults="Save changes"
-                        />
-                      )}
-                    </Button>
-                  ) : null}
+                  <div
+                    className={cn(
+                      "flex flex-wrap gap-2 lg:ml-auto lg:flex-nowrap lg:items-center lg:justify-end",
+                      onDetailsStep && "justify-end",
+                    )}
+                  >
+                    {onDetailsStep ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={backToAvailability}
+                      >
+                        <Trans i18nKey="back" defaults="Back" />
+                      </Button>
+                    ) : null}
+                    {!isNew && hasChanges ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className={`${ballotBarButtonClassName} lg:h-9 lg:rounded-control`}
+                        aria-disabled={pending || undefined}
+                        onClick={() => {
+                          if (!pending) discardChanges();
+                        }}
+                      >
+                        <Trans i18nKey="discard" defaults="Discard" />
+                      </Button>
+                    ) : null}
+                    {isNew || hasChanges ? (
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        className={cn(
+                          onDetailsStep
+                            ? undefined
+                            : `${ballotBarButtonClassName} flex-1 lg:h-9 lg:flex-none lg:rounded-control`,
+                        )}
+                        aria-disabled={pending || undefined}
+                      >
+                        {isNew && !onDetailsStep ? (
+                          <Trans i18nKey="continue" defaults="Continue" />
+                        ) : pending ? (
+                          <Trans
+                            i18nKey="screenReaderSaving"
+                            defaults="Saving"
+                          />
+                        ) : isNew ? (
+                          <Trans
+                            i18nKey="screenReaderConfirm"
+                            defaults="Confirm"
+                          />
+                        ) : (
+                          <Trans
+                            i18nKey="screenReaderSaveChanges"
+                            defaults="Save changes"
+                          />
+                        )}
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             ) : null}
